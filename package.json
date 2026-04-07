@@ -3,14 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/download-stockfish.js && next dev",
+    "build": "node scripts/download-stockfish.js && next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "postinstall": "node scripts/download-stockfish.js"
   },
   "dependencies": {
+    "chess.js": "^1.4.0",
     "next": "16.2.2",
     "react": "19.2.4",
+    "react-chessboard": "^5.10.0",
     "react-dom": "19.2.4"
   },
   "devDependencies": {

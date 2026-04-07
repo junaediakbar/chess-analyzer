@@ -39,3 +39,26 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# vscode
+.vscode
+
+# claude
+CLAUDE.md
+
+# AGENTS.md
+AGENTS.md
+# agents
+.agents
+
+# setup.sh
+setup.sh
+
+# .env
+.env
+
+# .env.local
+.env.local
+
+# .env.example
+.env.example
