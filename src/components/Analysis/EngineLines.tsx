@@ -1,14 +1,14 @@
 'use client';
 
 import { EngineLine } from '@/types/chess';
-import { formatEval, uciToSan } from '@/lib/chess-utils';
+import { formatEval, pvMoveSanAt } from '@/lib/chess-utils';
 
 interface EngineLinesProps {
   lines: EngineLine[];
   depth: number;
   isAnalyzing: boolean;
   fen: string;
-  onHighlightMove?: (from: string, to: string) => void;
+  onPvMoveClick?: (fen: string, pvMoves: string[], moveIndex: number) => void;
 }
 
 export default function EngineLines({
@@ -16,7 +16,7 @@ export default function EngineLines({
   depth,
   isAnalyzing,
   fen,
-  onHighlightMove,
+  onPvMoveClick,
 }: EngineLinesProps) {
   return (
     <div className="space-y-2">
@@ -59,15 +59,14 @@ export default function EngineLines({
             </div>
             <div className="flex gap-1 flex-wrap">
               {line.moves.slice(0, 8).map((move, j) => {
-                const from = move.slice(0, 2);
-                const to = move.slice(2, 4);
-                const san = uciToSan(fen, move);
+                const san = pvMoveSanAt(fen, line.moves, j);
                 const isBestMove = j === 0;
 
                 return (
                   <button
                     key={j}
-                    onClick={() => onHighlightMove?.(from, to)}
+                    type="button"
+                    onClick={() => onPvMoveClick?.(fen, line.moves, j)}
                     className={`px-2 py-1 rounded text-xs font-mono transition-all ${
                       isBestMove
                         ? 'bg-green-600/20 text-green-400 border border-green-600/50 hover:bg-green-600/30'

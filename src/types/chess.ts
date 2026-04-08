@@ -10,6 +10,14 @@ export interface EngineLine {
   san: string[]; // notasi aljabar gerakan
 }
 
+/** Pratinjau klik langkah PV di papan: langkah terpilih + balasan musuh berikutnya (jika ada). */
+export interface EnginePvPreview {
+  primary: { from: string; to: string };
+  opponent: { from: string; to: string } | null;
+  sanPrimary: string;
+  sanOpponent: string | null;
+}
+
 export interface MoveEval {
   before: number; // eval sebelum gerakan
   after: number; // eval setelah gerakan

@@ -16,7 +16,7 @@ interface AnalysisPanelProps {
   isGameOver: boolean;
   isCheck: boolean;
   fen: string;
-  onHighlightMove?: (from: string, to: string) => void;
+  onPvMoveClick?: (fen: string, pvMoves: string[], moveIndex: number) => void;
   engineError?: string | null;
 }
 
@@ -30,7 +30,7 @@ export default function AnalysisPanel({
   isGameOver,
   isCheck,
   fen,
-  onHighlightMove,
+  onPvMoveClick,
   engineError,
 }: AnalysisPanelProps) {
   const topLine = lines[0];
@@ -46,7 +46,7 @@ export default function AnalysisPanel({
         line={topLine || null}
         isAnalyzing={isAnalyzing}
         fen={fen}
-        onHighlightMove={onHighlightMove}
+        onPvMoveClick={onPvMoveClick}
         error={engineError}
       />
 
@@ -88,7 +88,7 @@ export default function AnalysisPanel({
           depth={currentDepth}
           isAnalyzing={isAnalyzing}
           fen={fen}
-          onHighlightMove={onHighlightMove}
+          onPvMoveClick={onPvMoveClick}
         />
       )}
     </div>

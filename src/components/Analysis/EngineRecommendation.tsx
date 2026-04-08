@@ -1,15 +1,14 @@
 'use client';
 
 import { EngineLine } from '@/types/chess';
-import { formatEval } from '@/lib/chess-utils';
-import { uciToSan } from '@/lib/chess-utils';
+import { formatEval, pvMoveSanAt } from '@/lib/chess-utils';
 import { useState } from 'react';
 
 interface EngineRecommendationProps {
   line: EngineLine | null;
   isAnalyzing: boolean;
   fen: string;
-  onHighlightMove?: (from: string, to: string) => void;
+  onPvMoveClick?: (fen: string, pvMoves: string[], moveIndex: number) => void;
   error?: string | null;
 }
 
@@ -17,12 +16,11 @@ export default function EngineRecommendation({
   line,
   isAnalyzing,
   fen,
-  onHighlightMove,
+  onPvMoveClick,
   error,
 }: EngineRecommendationProps) {
   const [showMoves, setShowMoves] = useState(true);
 
-  // Show error state
   if (error) {
     return (
       <div className="bg-gradient-to-r from-red-900/20 to-orange-900/20 rounded-lg p-4 border border-red-700/30">
@@ -60,31 +58,31 @@ export default function EngineRecommendation({
   }
 
   const bestMove = line.moves[0];
-  const bestMoveSan = bestMove ? uciToSan(fen, bestMove) : '-';
+  const bestMoveSan = bestMove ? pvMoveSanAt(fen, line.moves, 0) : '-';
 
   const evalLabel = formatEval(line.score, line.mate);
   const isMate = line.mate !== null;
   const isGoodForWhite = line.score > 0;
 
+  const firePreview = (moveIndex: number) => {
+    onPvMoveClick?.(fen, line.moves, moveIndex);
+  };
+
   return (
     <div className="bg-gradient-to-r from-green-900/20 to-blue-900/20 rounded-lg p-4 border border-green-700/30">
-      {/* Header */}
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-full bg-green-600 flex items-center justify-center animate-pulse">
             <span className="text-white text-sm">⚡</span>
           </div>
           <div>
-            <p className="text-sm font-semibold text-white">
-              Rekomendasi Engine
-            </p>
+            <p className="text-sm font-semibold text-white">Rekomendasi Engine</p>
             <p className="text-xs text-gray-400">
               {isAnalyzing ? 'Menganalisis...' : `Depth ${line.depth}`}
             </p>
           </div>
         </div>
 
-        {/* Evaluation Badge */}
         <div
           className={`px-3 py-1.5 rounded-lg font-mono font-bold text-sm ${
             isMate
@@ -98,59 +96,50 @@ export default function EngineRecommendation({
         </div>
       </div>
 
-      {/* Best Move */}
       <div className="mb-3">
         <p className="text-xs text-gray-400 mb-1.5">Langkah Terbaik</p>
         <div
           className="flex items-center gap-2 bg-gray-800/60 rounded-lg p-3 border border-green-600/30 hover:border-green-500/50 transition-colors cursor-pointer"
-          onClick={() => {
-            if (bestMove && onHighlightMove) {
-              const from = bestMove.slice(0, 2);
-              const to = bestMove.slice(2, 4);
-              onHighlightMove(from, to);
-            }
-          }}
+          onClick={() => bestMove && firePreview(0)}
         >
-          <span className="text-2xl font-mono font-bold text-green-400">
-            {bestMoveSan}
-          </span>
+          <span className="text-2xl font-mono font-bold text-green-400">{bestMoveSan}</span>
           <span className="text-xs text-gray-500">(UCI: {bestMove || '-'})</span>
-          <span className="ml-auto text-xs text-gray-600">Klik untuk highlight</span>
+          <span className="ml-auto text-xs text-gray-500 text-right max-w-[140px]">
+            Klik → sorot papan + balasan lawan
+          </span>
         </div>
       </div>
 
-      {/* PV Line Toggle */}
+      <p className="text-[11px] text-gray-500 mb-2 leading-relaxed">
+        Hijau = langkah variasi; oranye = langkah lawan berikutnya menurut garis utama engine (bukan satu-satunya jawaban).
+      </p>
+
       <div>
         <button
           onClick={() => setShowMoves(!showMoves)}
           className="flex items-center justify-between w-full text-left"
         >
-          <p className="text-xs text-gray-400">
-            Garis Utama ({line.moves.length} langkah)
-          </p>
-          <span className="text-xs text-gray-500">
-            {showMoves ? '▼' : '▶'}
-          </span>
+          <p className="text-xs text-gray-400">Garis Utama ({line.moves.length} langkah)</p>
+          <span className="text-xs text-gray-500">{showMoves ? '▼' : '▶'}</span>
         </button>
 
         {showMoves && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {line.moves.map((move, i) => {
               const isBestMove = i === 0;
-              const from = move.slice(0, 2);
-              const to = move.slice(2, 4);
-              const san = uciToSan(fen, move);
+              const san = pvMoveSanAt(fen, line.moves, i);
 
               return (
                 <button
                   key={i}
-                  onClick={() => onHighlightMove?.(from, to)}
+                  type="button"
+                  onClick={() => firePreview(i)}
                   className={`px-2 py-1 rounded text-xs font-mono transition-all ${
                     isBestMove
                       ? 'bg-green-600 text-white font-bold shadow-lg shadow-green-600/20'
                       : 'bg-gray-700/50 text-gray-300 hover:bg-gray-700'
                   }`}
-                  title={san}
+                  title={`${san} (${move})`}
                 >
                   {san}
                 </button>
@@ -160,7 +149,6 @@ export default function EngineRecommendation({
         )}
       </div>
 
-      {/* Mate warning */}
       {isMate && (
         <div className="mt-3 bg-red-900/20 rounded-lg p-2 border border-red-700/30">
           <p className="text-xs text-red-400 font-semibold text-center">

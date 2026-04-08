@@ -1,15 +1,24 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
 
-const ARROW_OPACITY = 0.5;
+const DEFAULT_OPACITY = 0.5;
 
 interface ArrowOverlayProps {
   arrows: Array<{ from: string; to: string; color?: string }>;
   boardSize: number;
+  /** Papan dibalik (hitam di bawah) — koordinat SVG mengikuti tampilan. */
+  flipped?: boolean;
+  opacity?: number;
 }
 
-export default function ArrowOverlay({ arrows, boardSize }: ArrowOverlayProps) {
+export default function ArrowOverlay({
+  arrows,
+  boardSize,
+  flipped = false,
+  opacity = DEFAULT_OPACITY,
+}: ArrowOverlayProps) {
+  const filterId = useId().replace(/:/g, '');
   const squareSize = boardSize / 8;
 
   const convertSquareToCoords = (square: string) => {
@@ -70,10 +79,14 @@ export default function ArrowOverlay({ arrows, boardSize }: ArrowOverlayProps) {
       className="absolute top-0 left-0 pointer-events-none"
       width={boardSize}
       height={boardSize}
-      style={{ opacity: ARROW_OPACITY }}
+      style={{
+        opacity,
+        transform: flipped ? 'rotate(180deg)' : undefined,
+        transformOrigin: 'center',
+      }}
     >
       <defs>
-        <filter id="arrowGlow" x="-40%" y="-40%" width="180%" height="180%">
+        <filter id={`arrowGlow-${filterId}`} x="-40%" y="-40%" width="180%" height="180%">
           <feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="blur" />
           <feMerge>
             <feMergeNode in="blur" />
@@ -93,7 +106,7 @@ export default function ArrowOverlay({ arrows, boardSize }: ArrowOverlayProps) {
         const r = squareSize * 0.1;
 
         return (
-          <g key={`${index}-${arrow.from}-${arrow.to}`} filter="url(#arrowGlow)">
+          <g key={`${index}-${arrow.from}-${arrow.to}`} filter={`url(#arrowGlow-${filterId})`}>
             <path d={d} fill={color} stroke="none" />
             <circle cx={cx} cy={cy} r={r} fill={color} />
           </g>

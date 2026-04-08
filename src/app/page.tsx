@@ -1,11 +1,13 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { useChessGame } from '@/hooks/useChessGame';
 import { useStockfish } from '@/hooks/useStockfish';
 import { useOpeningExplorer } from '@/hooks/useOpeningExplorer';
 import { movesToPGN } from '@/lib/pgn-parser';
+import { computePvMovePreview } from '@/lib/chess-utils';
+import type { EnginePvPreview } from '@/types/chess';
 import EvalBar from '@/components/Analysis/EvalBar';
 import AnalysisPanel from '@/components/Analysis/AnalysisPanel';
 import MoveHistory from '@/components/Controls/MoveHistory';
@@ -25,7 +27,7 @@ const ChessBoard = dynamic(() => import('@/components/Board/ChessBoard'), {
 export default function HomePage() {
   const [flipped, setFlipped] = useState(false);
   const [autoAnalyze, setAutoAnalyze] = useState(true);
-  const [highlightedMove, setHighlightedMove] = useState<{ from: string; to: string } | null>(null);
+  const [enginePvPreview, setEnginePvPreview] = useState<EnginePvPreview | null>(null);
   const [showArrows, setShowArrows] = useState(true);
 
   const game = useChessGame();
@@ -54,9 +56,8 @@ export default function HomePage() {
     }
   }, [game.currentFen, engine.isReady, autoAnalyze]);
 
-  // Reset highlight saat FEN berubah
   useEffect(() => {
-    setHighlightedMove(null);
+    setEnginePvPreview(null);
   }, [game.currentFen]);
 
   // Generate arrows from engine lines
@@ -85,11 +86,13 @@ export default function HomePage() {
 
   const currentPGN = movesToPGN(game.history);
 
-  const handleHighlightMove = (from: string, to: string) => {
-    setHighlightedMove({ from, to });
-    // Auto-clear highlight setelah 2 detik
-    setTimeout(() => setHighlightedMove(null), 2000);
-  };
+  const handlePvMoveClick = useCallback(
+    (fen: string, pvMoves: string[], moveIndex: number) => {
+      const p = computePvMovePreview(fen, pvMoves, moveIndex);
+      if (p) setEnginePvPreview(p);
+    },
+    [],
+  );
 
   // Jika ada engine error, tampilkan di console tapi tidak crash app
   useEffect(() => {
@@ -166,7 +169,7 @@ export default function HomePage() {
               flipped={flipped}
               onMove={game.makeMove}
               isCheck={game.isCheck}
-              highlightedSquares={highlightedMove}
+              enginePreview={enginePvPreview}
               arrows={arrows}
               showArrows={showArrows}
             />
@@ -186,7 +189,7 @@ export default function HomePage() {
         </main>
 
         {/* Sidebar kanan: Analisis */}
-        <aside className="w-80 border-l border-gray-800 flex flex-col overflow-hidden">
+        <aside className="w-80 border-l border-gray-800 flex flex-col overflow-scroll">
           {/* Analysis panel */}
           <div className="p-4 border-b border-gray-800 flex-shrink-0">
             <AnalysisPanel
@@ -199,7 +202,7 @@ export default function HomePage() {
               isGameOver={game.isGameOver}
               isCheck={game.isCheck}
               fen={game.currentFen}
-              onHighlightMove={handleHighlightMove}
+              onPvMoveClick={handlePvMoveClick}
               engineError={engine.error}
             />
           </div>

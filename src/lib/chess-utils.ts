@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js';
+import type { EnginePvPreview } from '@/types/chess';
 
 export function isValidFEN(fen: string): boolean {
   try {
@@ -28,6 +29,15 @@ export function uciToSan(fen: string, uci: string): string {
   } catch {
     return uci;
   }
+}
+
+/** SAN untuk langkah PV ke-`moveIndex` (FEN akar + urutan langkah sebelumnya). */
+export function pvMoveSanAt(rootFen: string, pvMoves: string[], moveIndex: number): string {
+  const uci = pvMoves[moveIndex];
+  if (!uci) return '';
+  const fenBefore = getFenAfterUciMoves(rootFen, pvMoves.slice(0, moveIndex));
+  if (!fenBefore) return uci;
+  return uciToSan(fenBefore, uci);
 }
 
 export function evalToPercent(centipawn: number): number {
@@ -85,5 +95,80 @@ export function pgnToFENHistory(pgn: string): string[] {
     return fens;
   } catch {
     return [];
+  }
+}
+
+/** Terapkan rangkaian UCI dari FEN; null jika ada langkah ilegal. */
+export function getFenAfterUciMoves(fen: string, uciMoves: string[]): string | null {
+  try {
+    const game = new Chess(fen);
+    for (const uci of uciMoves) {
+      const from = uci.slice(0, 2) as any;
+      const to = uci.slice(2, 4) as any;
+      const promo = uci[4];
+      const ok = game.move({ from, to, promotion: promo || 'q' });
+      if (!ok) return null;
+    }
+    return game.fen();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Hitung kotak & SAN untuk langkah PV ke-`moveIndex` dari posisi `rootFen`,
+ * plus langkah lawan berikutnya di garis utama (jika ada).
+ */
+export function computePvMovePreview(
+  rootFen: string,
+  pvMoves: string[],
+  moveIndex: number,
+): EnginePvPreview | null {
+  if (moveIndex < 0 || moveIndex >= pvMoves.length) return null;
+
+  const fenBefore = getFenAfterUciMoves(rootFen, pvMoves.slice(0, moveIndex));
+  if (!fenBefore) return null;
+
+  const uci = pvMoves[moveIndex];
+  const from = uci.slice(0, 2);
+  const to = uci.slice(2, 4);
+  const promo = uci[4];
+
+  try {
+    const g = new Chess(fenBefore);
+    const m = g.move({
+      from: from as any,
+      to: to as any,
+      promotion: promo || 'q',
+    });
+    if (!m) return null;
+
+    let opponent: { from: string; to: string } | null = null;
+    let sanOpponent: string | null = null;
+
+    if (moveIndex + 1 < pvMoves.length) {
+      const u2 = pvMoves[moveIndex + 1];
+      const f2 = u2.slice(0, 2);
+      const t2 = u2.slice(2, 4);
+      const p2 = u2[4];
+      const m2 = g.move({
+        from: f2 as any,
+        to: t2 as any,
+        promotion: p2 || 'q',
+      });
+      if (m2) {
+        opponent = { from: f2, to: t2 };
+        sanOpponent = m2.san;
+      }
+    }
+
+    return {
+      primary: { from, to },
+      opponent,
+      sanPrimary: m.san,
+      sanOpponent,
+    };
+  } catch {
+    return null;
   }
 }

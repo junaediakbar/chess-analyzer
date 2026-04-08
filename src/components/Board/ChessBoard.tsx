@@ -4,6 +4,7 @@ import { useCallback, useRef, useEffect, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
 import type { SquareHandlerArgs } from 'react-chessboard';
 import { Chess, Square } from 'chess.js';
+import type { EnginePvPreview } from '@/types/chess';
 import ArrowOverlay from './ArrowOverlay';
 
 interface ChessBoardProps {
@@ -11,7 +12,8 @@ interface ChessBoardProps {
   flipped?: boolean;
   onMove: (from: string, to: string, promotion?: string) => boolean;
   isCheck?: boolean;
-  highlightedSquares?: { from: string; to: string } | null;
+  /** Pratinjau klik langkah PV: sorot kotak + panah (termasuk balasan lawan jika ada). */
+  enginePreview?: EnginePvPreview | null;
   arrows?: Array<{ from: string; to: string; color?: string }>;
   showArrows?: boolean;
 }
@@ -21,7 +23,7 @@ export default function ChessBoard({
   flipped = false,
   onMove,
   isCheck = false,
-  highlightedSquares,
+  enginePreview = null,
   arrows = [],
   showArrows = true,
 }: ChessBoardProps) {
@@ -167,17 +169,48 @@ export default function ChessBoard({
     };
   }, [selectedSquare, validMoves]);
 
-  // Highlight recommended move
-  if (highlightedSquares && !showArrows && !selectedSquare) {
-    customSquareStyles[highlightedSquares.from] = {
-      backgroundColor: 'rgba(34, 197, 94, 0.5)',
-      boxShadow: 'inset 0 0 0 2px rgba(34, 197, 94, 0.8)',
+  // Pratinjau langkah engine (PV): selalu tampil, tidak bergantung pada showArrows
+  if (enginePreview && !selectedSquare) {
+    const { primary, opponent } = enginePreview;
+    customSquareStyles[primary.from] = {
+      backgroundColor: 'rgba(74, 222, 128, 0.45)',
+      boxShadow: 'inset 0 0 0 2px rgba(34, 197, 94, 0.95)',
     };
-    customSquareStyles[highlightedSquares.to] = {
-      backgroundColor: 'rgba(34, 197, 94, 0.5)',
-      boxShadow: 'inset 0 0 0 2px rgba(34, 197, 94, 0.8)',
+    customSquareStyles[primary.to] = {
+      backgroundColor: 'rgba(74, 222, 128, 0.45)',
+      boxShadow: 'inset 0 0 0 2px rgba(34, 197, 94, 0.95)',
     };
+    if (opponent) {
+      customSquareStyles[opponent.from] = {
+        backgroundColor: 'rgba(251, 146, 60, 0.4)',
+        boxShadow: 'inset 0 0 0 2px rgba(249, 115, 22, 0.9)',
+      };
+      customSquareStyles[opponent.to] = {
+        backgroundColor: 'rgba(251, 146, 60, 0.4)',
+        boxShadow: 'inset 0 0 0 2px rgba(249, 115, 22, 0.9)',
+      };
+    }
   }
+
+  const previewArrows =
+    enginePreview && boardSize > 0
+      ? [
+          {
+            from: enginePreview.primary.from,
+            to: enginePreview.primary.to,
+            color: '#4ade80',
+          },
+          ...(enginePreview.opponent
+            ? [
+                {
+                  from: enginePreview.opponent.from,
+                  to: enginePreview.opponent.to,
+                  color: '#fb923c',
+                },
+              ]
+            : []),
+        ]
+      : [];
 
   return (
     <div className="w-full aspect-square max-w-[560px] relative" ref={boardRef}>
@@ -199,9 +232,18 @@ export default function ChessBoard({
         }}
       />
 
-      {/* Arrow Overlay */}
+      {/* Panah MultiPV */}
       {showArrows && arrows.length > 0 && boardSize > 0 && (
-        <ArrowOverlay arrows={arrows} boardSize={boardSize} />
+        <ArrowOverlay arrows={arrows} boardSize={boardSize} flipped={flipped} />
+      )}
+      {/* Panah + sorot pratinjau klik langkah PV (di atas) */}
+      {previewArrows.length > 0 && (
+        <ArrowOverlay
+          arrows={previewArrows}
+          boardSize={boardSize}
+          flipped={flipped}
+          opacity={0.88}
+        />
       )}
     </div>
   );
